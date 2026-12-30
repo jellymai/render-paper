@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="lib/libertinus.css">
+<link rel="stylesheet" href="lib/katex/katex.min.css">
+<link rel="stylesheet" href="css/paper.css">
+<style id="page-size"></style>
+</head>
+<body>
+<header id="bar">
+  <a id="home" href="./" hidden>All papers</a>
+  <span id="name"></span>
+  <span id="status" role="status"></span>
+  <button id="b-notes" hidden aria-pressed="true" title="Show notes beside the text, or turn off to list them at the end">Side notes</button>
+  <div class="group" role="group" aria-label="View">
+    <button id="v-web" aria-pressed="true">Web</button>
+    <button id="v-paper" aria-pressed="false">Pages</button>
+  </div>
+  <button id="b-edit" hidden aria-pressed="false">Edit</button>
+  <button id="b-print">Save as PDF</button>
+</header>
+<div id="main">
+  <section id="editor" hidden aria-label="Editor">
+    <div class="tabs">
+      <button id="t-md" aria-pressed="true">paper.md</button>
+      <button id="t-bib" aria-pressed="false">refs.bib</button>
+      <button id="b-dl">Download file</button>
+    </div>
+    <textarea id="src" spellcheck="false" aria-label="Source"></textarea>
+  </section>
+  <main id="view" tabindex="-1"></main>
+</div>
+<noscript>This page renders Markdown in the browser and needs JavaScript.</noscript>
+<script src="lib/markdown-it.min.js"></script>
+<script src="lib/markdown-it-footnote.min.js"></script>
+<script src="lib/js-yaml.min.js"></script>
+<script src="lib/katex/katex.min.js"></script>
+<script src="lib/highlight.min.js"></script>
+<script src="js/bib.js"></script>
+<script src="js/render.js"></script>
+<script src="js/paginate.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

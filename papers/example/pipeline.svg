@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" font-family="Georgia, serif" font-size="15" fill="#16181d">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+<g fill="none" stroke="#16181d" stroke-width="1.2"><rect x="1" y="14" width="120" height="46"/><rect x="1" y="90" width="120" height="46"/><rect x="192" y="52" width="130" height="46"/><rect x="393" y="52" width="130" height="46" fill="#dfe7f3"/><rect x="594" y="14" width="124" height="46"/><rect x="594" y="90" width="124" height="46"/>
+<g marker-end="url(#a)"><path d="M121 37L190 66"/><path d="M121 113L190 84"/><path d="M322 75H391"/><path d="M523 66L592 37"/><path d="M523 84L592 113"/></g></g>
+<g text-anchor="middle"><text x="61" y="42">paper.md</text><text x="61" y="118">refs.bib</text><text x="257" y="80">Parse, number</text><text x="458" y="80">Fill columns</text><text x="656" y="42">Screen</text><text x="656" y="118">PDF</text></g></svg>
