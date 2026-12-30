@@ -12,9 +12,10 @@
 </head>
 <body>
 <header id="bar">
-  <a id="home" href="./" hidden>All papers</a>
+  <nav id="crumbs" aria-label="Breadcrumb" hidden></nav>
   <span id="name"></span>
   <span id="status" role="status"></span>
+  <button id="b-toc" hidden aria-expanded="false" aria-controls="toc">Contents</button>
   <button id="b-notes" hidden aria-pressed="true" title="Show notes beside the text, or turn off to list them at the end">Side notes</button>
   <div class="group" role="group" aria-label="View">
     <button id="v-web" aria-pressed="true">Web</button>
@@ -23,6 +24,7 @@
   <button id="b-edit" hidden aria-pressed="false">Edit</button>
   <button id="b-print">Save as PDF</button>
 </header>
+<nav id="toc" aria-label="Contents" hidden><ol></ol></nav>
 <div id="main">
   <section id="editor" hidden aria-label="Editor">
     <div class="tabs">

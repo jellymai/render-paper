@@ -326,5 +326,17 @@
     });
     return { meta, title, names, blocks: [...root.children], notes, missing: [...missing] };
   }
+  /* Title, authors, date and front matter only, for the list of papers and navigation.
+     The body is not rendered, so its images are not loaded. */
+  render.info = src => {
+    const [meta, body] = frontMatter(src);
+    macros = meta.macros || {};
+    if (!meta.title) {
+      const h = /^\s*# +(.+?)[ \t]*(?:\{[^}\n]*\})?[ \t]*(?:\r?\n|$)/.exec(body);
+      if (h) meta.title = h[1];
+    }
+    const { t, names } = titleBlock(meta, { bib: Bib.parse("") });
+    return { meta, title: t.querySelector("h1")?.textContent || "", names, date: t.querySelector(".date")?.textContent || "" };
+  };
   window.renderPaper = render;
 })();

@@ -22,6 +22,12 @@ Edit `papers/example/paper.md` and `papers/example/refs.bib`. The example shows 
 
 To add a paper, make a folder in `papers/` with a `paper.md` (and optionally `refs.bib` and images), then add its name to `papers/papers.json`. With one paper listed, the site opens it directly. With several, it shows a list. Each paper has its own link: `?p=folder-name`. Papers open in the Web view; add `&view=paper` to link to the two-column pages.
 
+### Several papers and subjects
+
+Give each paper a `subject:` in its front matter, such as `subject: Philosophy`, to group the list of papers by subject. Subjects appear in the order they first occur in `papers.json`, and papers without one are listed last under **Other**. Each subject has its own page: `?subject=philosophy`.
+
+Inside a paper, the top bar shows where you are (**All papers › Philosophy ›** title), and the end of the paper links to the previous and next paper in the same subject, in `papers.json` order. **Contents** in the top bar lists the paper's sections.
+
 ### Front matter
 
 | Field | Values |
@@ -34,6 +40,7 @@ To add a paper, make a folder in `papers/` with a `paper.md` (and optionally `re
 | `citations` | `numeric` (default) or `author-year` |
 | `numbering` | `false` turns off section numbers |
 | `notes` | `side` (default) or `bottom`: where notes start in Web view; readers can switch with the **Side notes** button |
+| `subject` | Groups the paper with others on the same subject; see above |
 | `running` | Short title for page headers |
 | `lang` | Language code for hyphenation, default `en` |
 | `macros` | KaTeX macros |

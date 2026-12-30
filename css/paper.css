@@ -27,6 +27,20 @@ body { margin: 0; background: var(--desk); color: var(--ink); font-family: var(-
 #name { min-width: 0; font: 600 17px/1.3 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #status { flex: 0 0 auto; max-width: 40%; margin: 0 8px 0 6px; line-height: 1.3; color: #505863; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #bar a { color: var(--link); white-space: nowrap; }
+#crumbs { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; font-size: 14px; }
+#crumbs .sep { color: #8a929b; }
+
+/* Contents panel, opened from the toolbar */
+#toc {
+  position: fixed; top: 48px; z-index: 6; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 64px); overflow-y: auto;
+  padding: 10px 0; background: #fff; border: 1px solid #c9ced4; border-radius: 6px; box-shadow: 0 6px 24px rgba(20, 24, 30, .14);
+  font: 15px/1.35 var(--serif);
+}
+#toc ol { list-style: none; margin: 0; padding: 0; }
+#toc a { display: flex; gap: 8px; padding: 6px 16px; color: var(--ink); text-decoration: none; }
+#toc a:hover, #toc a:focus-visible { background: #eceff2; }
+#toc .sub a { padding-left: 34px; font-size: 14px; color: #39404a; }
+#toc .n { flex: 0 0 auto; min-width: 1.6em; color: #6a727c; font-variant-numeric: tabular-nums; }
 button {
   font: 13px/1 system-ui, sans-serif; color: var(--ink); white-space: nowrap;
   padding: 7px 10px; border: 1px solid #aeb5bd; border-radius: 4px; background: #fff; cursor: pointer;
@@ -174,6 +188,17 @@ ol.refs li.cont { text-indent: 0; }
 .index ul { list-style: none; padding: 0; }
 .index a { color: var(--link); }
 .index small { display: block; font-size: 16px; color: #505863; }
+.index h2 { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin: 36px 0 14px; padding-bottom: 6px; border-bottom: 1px solid #e3e6ea; }
+.index h2 a { color: #505863; text-decoration: none; }
+.index h2 a:hover { color: var(--link); text-decoration: underline; }
+
+/* Previous and next paper, at the end of a paper */
+#pager { display: flex; gap: 16px; margin: 3em 0 0; padding-top: 1.4em; border-top: 1px solid #e3e6ea; font-size: 18px; line-height: 1.35; }
+.pages + #pager { max-width: 780px; margin: 0 auto 40px; padding: 1.4em 20px 0; }
+#pager a { flex: 1 1 0; min-width: 0; color: var(--link); text-decoration: none; }
+#pager a:hover span { text-decoration: underline; }
+#pager .next { text-align: right; margin-left: auto; }
+#pager small { display: block; margin-bottom: 3px; font: 13px/1.3 system-ui, sans-serif; color: #505863; }
 .error { white-space: pre-line; font-size: 18px; line-height: 1.5; }
 
 @media (max-width: 900px) {
@@ -193,7 +218,7 @@ ol.refs li.cont { text-indent: 0; }
   .web.side .notes { margin-top: 2em; }
   .web.side .note { position: static; width: auto; margin-top: .25em; }
   body, .doc { background: #fff; }
-  #bar, #editor { display: none !important; }
+  #bar, #editor, #toc, #pager { display: none !important; }
   #main { display: block; }
   .pages { padding: 0; zoom: 1 !important; }
   .page { margin: 0; box-shadow: none; break-after: page; overflow: hidden; }

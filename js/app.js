@@ -8,6 +8,8 @@
   if (!local) { $("b-edit").remove(); $("editor").remove(); }
   let src = "", bib = "", base = "", tab = "md", dirty = false, run = 0;
   let mode = params.get("view") === "paper" ? "paper" : "web";
+  const pager = document.createElement("nav");
+  pager.id = "pager"; pager.hidden = true; pager.setAttribute("aria-label", "More papers");
 
   /* Notes beside the text or at the end: the reader's choice wins, then `notes:` in the front matter. */
   let notesPref = null, notesDefault = "side";
@@ -81,8 +83,37 @@
     const y = scrollY;
     [...view.children].forEach(c => c !== out && c.remove());
     out.style.position = out.style.visibility = out.style.width = out.style.left = out.style.top = "";
+    mode === "web" ? out.append(pager) : view.append(pager);
+    contents(out);
     fit(); scrollTo(0, y);
     $("status").textContent = [note, doc.missing.length && "Unresolved: " + doc.missing.join(", ")].filter(Boolean).join(" · ");
+  }
+
+  /* Contents: the paper's sections and subsections, rebuilt on every draw. */
+  function contents(out) {
+    const ol = $("toc").querySelector("ol"), seen = new Set();
+    ol.replaceChildren();
+    out.querySelectorAll("h2[id], h3[id]").forEach(h => {
+      if (seen.has(h.id)) return;
+      seen.add(h.id);
+      const num = h.querySelector(".secnum")?.textContent || "";
+      const li = document.createElement("li"), a = document.createElement("a");
+      li.className = h.tagName === "H3" ? "sub" : "";
+      a.href = "#" + encodeURIComponent(h.id);
+      const n = document.createElement("span"); n.className = "n"; n.textContent = num;
+      a.append(n, h.textContent.slice(num.length).trim());
+      li.append(a); ol.append(li);
+    });
+    $("b-toc").hidden = seen.size < 2;
+    if ($("b-toc").hidden) toc(false);
+  }
+  function toc(open) {
+    const b = $("b-toc"), panel = $("toc");
+    panel.hidden = !open; b.setAttribute("aria-expanded", open);
+    if (!open) return;
+    const r = b.getBoundingClientRect();
+    panel.style.left = Math.max(8, Math.min(r.left, innerWidth - panel.offsetWidth - 8)) + "px";
+    panel.querySelector("a")?.focus();
   }
 
   /* Web view: set each note in the right margin beside its reference. When there
@@ -136,6 +167,14 @@
       if (was === "web") { await setMode("paper"); addEventListener("afterprint", () => setMode("web"), { once: true }); }
       print();
     };
+    $("b-toc").onclick = () => toc($("toc").hidden);
+    $("toc").onclick = e => {
+      const a = e.target.closest("a"); if (!a) return;
+      toc(false);
+      if (a.getAttribute("href") === location.hash) jump();
+    };
+    addEventListener("keydown", e => { if (e.key === "Escape" && !$("toc").hidden) { toc(false); $("b-toc").focus(); } });
+    addEventListener("click", e => { if (!$("toc").hidden && !e.target.closest("#toc, #b-toc")) toc(false); });
     addEventListener("resize", fit);
     addEventListener("hashchange", jump);
     if (!local) return;
@@ -161,27 +200,89 @@
     addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
   }
 
+  /* ---------- Subjects and navigation ---------- */
+  const OTHER = "Other";
+  const subjectOf = p => p.subject || OTHER;
+  const keyOf = name => name.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || name;
+  const subjectHref = name => "?subject=" + encodeURIComponent(keyOf(name));
+  const make = (tag, text, attrs = {}) => { const e = document.createElement(tag); if (text) e.textContent = text; Object.assign(e, attrs); return e; };
+
+  /* Title, byline and subject of every listed paper, read from the front matter only.
+     A paper that fails to load still appears, under its folder name. */
+  const catalog = slugs => Promise.all(slugs.map(async slug => {
+    try {
+      const i = renderPaper.info(await get(`papers/${slug}/paper.md`));
+      const subject = i.meta.subject == null ? "" : String(i.meta.subject).trim();
+      return { slug, subject, title: i.title || slug, byline: [i.names.join(", "), i.date].filter(Boolean).join(" · ") };
+    } catch { return { slug, subject: "", title: slug, byline: "" }; }
+  }));
+
+  /* Subjects in the order they first appear in papers.json; papers without one go last, under Other. */
+  function groups(list) {
+    const m = new Map();
+    for (const p of list) { const k = subjectOf(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
+    if (m.has(OTHER)) { const o = m.get(OTHER); m.delete(OTHER); m.set(OTHER, o); }
+    return m;
+  }
+
+  function crumbs(items) {
+    const nav = $("crumbs");
+    nav.replaceChildren();
+    for (const [text, href] of items) { const sep = make("span", "›", { className: "sep" }); sep.setAttribute("aria-hidden", "true"); nav.append(make("a", text, { href }), sep); }
+    nav.hidden = !items.length;
+  }
+
+  function showIndex(list, wanted) {
+    document.querySelectorAll("#bar button").forEach(b => (b.hidden = true));
+    const g = groups(list), tagged = list.some(p => p.subject);
+    const ul = items => { const u = make("ul"); for (const p of items) { const li = make("li"); li.append(make("a", p.title, { href: "?p=" + encodeURIComponent(p.slug) }), make("small", p.byline)); u.append(li); } return u; };
+    const box = make("div", "", { className: "index" });
+    if (wanted) {
+      const name = [...g.keys()].find(k => keyOf(k) === keyOf(wanted));
+      if (!name) throw new Error(`There is no subject called “${wanted}”.`);
+      document.title = name;
+      crumbs([["All papers", "./"]]);
+      box.append(make("h1", name), ul(g.get(name)));
+    } else {
+      document.title = "Papers";
+      box.append(make("h1", "Papers"));
+      if (!tagged) box.append(ul(list));
+      else for (const [name, items] of g) {
+        const h = make("h2"); h.append(make("a", name, { href: subjectHref(name) }));
+        box.append(h, ul(items));
+      }
+    }
+    view.replaceChildren(box);
+  }
+
+  /* Previous and next paper in the same subject, shown at the end of the paper. */
+  function buildPager(list, slug) {
+    const me = list.find(p => p.slug === slug), tagged = list.some(p => p.subject);
+    if (!me) return;
+    const same = tagged ? list.filter(p => subjectOf(p) === subjectOf(me)) : list;
+    const i = same.indexOf(me), where = tagged ? " in " + subjectOf(me) : "";
+    crumbs(tagged ? [["All papers", "./"], [subjectOf(me), subjectHref(subjectOf(me))]] : [["All papers", "./"]]);
+    const link = (p, rel, label) => {
+      const a = make("a", "", { href: "?p=" + encodeURIComponent(p.slug), rel, className: rel });
+      a.append(make("small", rel === "prev" ? "← " + label + where : label + where + " →"), make("span", p.title));
+      return a;
+    };
+    pager.replaceChildren();
+    if (same[i - 1]) pager.append(link(same[i - 1], "prev", "Previous"));
+    if (same[i + 1]) pager.append(link(same[i + 1], "next", "Next"));
+    pager.hidden = !pager.children.length;
+  }
+
   try {
     const papers = JSON.parse(await get("papers/papers.json"));
-    const slug = params.get("p") || (papers.length === 1 ? papers[0] : null);
-    if (!slug) {
-      document.title = "Papers";
-      document.querySelectorAll("#bar button").forEach(b => (b.hidden = true));
-      view.innerHTML = '<div class="index"><h1>Papers</h1><ul></ul></div>';
-      for (const s of papers) {
-        const { meta, title, names } = renderPaper(await get(`papers/${s}/paper.md`), "", "");
-        const li = document.createElement("li"), a = document.createElement("a"), sm = document.createElement("small");
-        a.href = "?p=" + encodeURIComponent(s); a.textContent = title.querySelector("h1")?.textContent || s;
-        sm.textContent = [names.join(", "), title.querySelector(".date")?.textContent].filter(Boolean).join(" · ");
-        li.append(a, sm); view.querySelector("ul").append(li);
-      }
-      return;
-    }
+    const slug = params.get("p") || (papers.length === 1 && !params.get("subject") ? papers[0] : null);
+    if (!slug) return showIndex(await catalog(papers), params.get("subject"));
     /* Only folders in this site can be opened, never arbitrary URLs. */
     if (!/^[\w-]+$/.test(slug)) throw new Error("That is not a valid paper name.");
-    $("home").hidden = papers.length < 2;
     base = `papers/${slug}/`;
-    src = await get(base + "paper.md"); bib = await get(base + "refs.bib", true);
+    const [list, text, refs] = await Promise.all([papers.length > 1 ? catalog(papers) : [], get(base + "paper.md"), get(base + "refs.bib", true)]);
+    src = text; bib = refs;
+    if (papers.length > 1) buildPager(list, slug);
     wire(); await setMode(mode); jump();
   } catch (e) { fail(e); }
 })();
