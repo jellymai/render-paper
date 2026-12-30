@@ -89,10 +89,15 @@
     $("status").textContent = [note, doc.missing.length && "Unresolved: " + doc.missing.join(", ")].filter(Boolean).join(" · ");
   }
 
-  /* Contents: the paper's sections and subsections, rebuilt on every draw. */
+  /* Contents: the paper's sections and subsections, rebuilt on every draw. On a wide
+     screen they sit in a column on the left, open unless the reader closed it; on a
+     narrow one they slide in over the text when asked for. */
+  const wide = matchMedia("(min-width: 1100px)");
+  let tocPref = null, tocOver = false, spy = [];
+  try { tocPref = localStorage.getItem("toc"); } catch {}
   function contents(out) {
     const ol = $("toc").querySelector("ol"), seen = new Set();
-    ol.replaceChildren();
+    ol.replaceChildren(); spy = [];
     out.querySelectorAll("h2[id], h3[id]").forEach(h => {
       if (seen.has(h.id)) return;
       seen.add(h.id);
@@ -102,18 +107,45 @@
       a.href = "#" + encodeURIComponent(h.id);
       const n = document.createElement("span"); n.className = "n"; n.textContent = num;
       a.append(n, h.textContent.slice(num.length).trim());
-      li.append(a); ol.append(li);
+      li.append(a); ol.append(li); spy.push([h, a]);
     });
     $("b-toc").hidden = seen.size < 2;
-    if ($("b-toc").hidden) toc(false);
+    showToc();
   }
-  function toc(open) {
-    const b = $("b-toc"), panel = $("toc");
-    panel.hidden = !open; b.setAttribute("aria-expanded", open);
-    if (!open) return;
-    const r = b.getBoundingClientRect();
-    panel.style.left = Math.max(8, Math.min(r.left, innerWidth - panel.offsetWidth - 8)) + "px";
-    panel.querySelector("a")?.focus();
+  function showToc() {
+    const panel = $("toc"), editing = $("editor") && !$("editor").hidden;
+    const open = !$("b-toc").hidden && !editing && (wide.matches ? tocPref !== "closed" : tocOver);
+    panel.style.setProperty("--bar", $("bar").offsetHeight + "px");
+    const changed = panel.hidden === open;
+    panel.hidden = !open;
+    panel.classList.toggle("over", !wide.matches);
+    $("b-toc").setAttribute("aria-pressed", open);
+    if (open) track();
+    return changed;
+  }
+  function toggleToc() {
+    if (wide.matches) {
+      tocPref = $("toc").hidden ? "open" : "closed";
+      try { localStorage.setItem("toc", tocPref); } catch {}
+    } else tocOver = $("toc").hidden;
+    if (showToc()) fit();
+    if (tocOver && !wide.matches) $("toc").querySelector("a")?.focus();
+  }
+  function closeOver() { if (tocOver) { tocOver = false; showToc(); } }
+  /* Mark the section being read: the last heading above the top fifth of the window. */
+  let ticking = false;
+  function track() {
+    if (ticking || $("toc").hidden) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      let cur = spy[0];
+      for (const it of spy) if (it[0].getBoundingClientRect().top < innerHeight * 0.2 + 44) cur = it;
+      for (const [, a] of spy) a === cur?.[1] ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current");
+      const panel = $("toc"), a = cur?.[1];
+      if (a && (a.offsetTop < panel.scrollTop || a.offsetTop + a.offsetHeight > panel.scrollTop + panel.clientHeight))
+        panel.scrollTop = a.offsetTop - panel.clientHeight / 3;
+    });
   }
 
   /* Web view: set each note in the right margin beside its reference. When there
@@ -167,14 +199,16 @@
       if (was === "web") { await setMode("paper"); addEventListener("afterprint", () => setMode("web"), { once: true }); }
       print();
     };
-    $("b-toc").onclick = () => toc($("toc").hidden);
+    $("b-toc").onclick = toggleToc;
     $("toc").onclick = e => {
       const a = e.target.closest("a"); if (!a) return;
-      toc(false);
+      closeOver();
       if (a.getAttribute("href") === location.hash) jump();
     };
-    addEventListener("keydown", e => { if (e.key === "Escape" && !$("toc").hidden) { toc(false); $("b-toc").focus(); } });
-    addEventListener("click", e => { if (!$("toc").hidden && !e.target.closest("#toc, #b-toc")) toc(false); });
+    addEventListener("keydown", e => { if (e.key === "Escape" && tocOver) { closeOver(); $("b-toc").focus(); } });
+    addEventListener("click", e => { if (tocOver && !e.target.closest("#toc, #b-toc")) closeOver(); });
+    wide.addEventListener("change", () => { tocOver = false; showToc(); fit(); });
+    addEventListener("scroll", track, { passive: true });
     addEventListener("resize", fit);
     addEventListener("hashchange", jump);
     if (!local) return;
@@ -183,7 +217,7 @@
       const open = $("editor").hidden;
       $("editor").hidden = !open; $("b-edit").setAttribute("aria-pressed", open);
       if (open) show();
-      fit();
+      showToc(); fit();
     };
     $("t-md").onclick = () => { tab = "md"; press("t-md", "t-bib"); show(); };
     $("t-bib").onclick = () => { tab = "bib"; press("t-bib", "t-md"); show(); };

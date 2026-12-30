@@ -26,7 +26,7 @@ To add a paper, make a folder in `papers/` with a `paper.md` (and optionally `re
 
 Give each paper a `subject:` in its front matter, such as `subject: Philosophy`, to group the list of papers by subject. Subjects appear in the order they first occur in `papers.json`, and papers without one are listed last under **Other**. Each subject has its own page: `?subject=philosophy`.
 
-Inside a paper, the top bar shows where you are (**All papers › Philosophy ›** title), and the end of the paper links to the previous and next paper in the same subject, in `papers.json` order. **Contents** in the top bar lists the paper's sections.
+Inside a paper, the top bar shows where you are (**All papers › Philosophy ›** title), and the end of the paper links to the previous and next paper in the same subject, in `papers.json` order. The paper's sections are listed in a **Contents** column on the left, which marks the section you are reading. On narrow screens it opens over the text instead. The **Contents** button shows or hides it, and the choice is remembered.
 
 ### Front matter
 

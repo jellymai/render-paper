@@ -8,6 +8,7 @@ authors:
     affiliation: Another Institution
 date: 2026-12-31
 keywords: [Markdown, typesetting, pagination, GitHub Pages]
+subject: Coding
 running: Writing Papers in Markdown
 paper: a4                # a4 | letter
 columns: 2               # 1 | 2
