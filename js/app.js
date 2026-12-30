@@ -8,6 +8,7 @@
   if (!local) { $("b-edit").remove(); $("editor").remove(); }
   let src = "", bib = "", base = "", tab = "md", dirty = false, run = 0;
   let mode = params.get("view") === "paper" ? "paper" : "web";
+  let multi = false, listed = false;   // several papers; the list of them has arrived
   const pager = document.createElement("nav");
   pager.id = "pager"; pager.hidden = true; pager.setAttribute("aria-label", "More papers");
 
@@ -38,6 +39,7 @@
     document.title = doc.title.querySelector("h1")?.textContent || "Paper";
     $("name").innerHTML = doc.title.querySelector("h1")?.innerHTML || "";
     $("name").title = document.title;
+    if (multi && !listed) crumbs(meta.subject ? [["All papers", "./"], [String(meta.subject), subjectHref(String(meta.subject))]] : [["All papers", "./"]]);
     document.documentElement.lang = meta.lang || "en";
     notesDefault = meta.notes === "bottom" ? "bottom" : "side";
     const [pw, ph] = SIZES[String(meta.paper || "a4").toLowerCase()] || SIZES.a4;
@@ -89,10 +91,10 @@
     $("status").textContent = [note, doc.missing.length && "Unresolved: " + doc.missing.join(", ")].filter(Boolean).join(" · ");
   }
 
-  /* Contents: the paper's sections and subsections, rebuilt on every draw. On a wide
-     screen they sit in a column on the left, open unless the reader closed it; on a
-     narrow one they slide in over the text when asked for. */
-  const wide = matchMedia("(min-width: 1100px)");
+  /* Contents: the paper's sections and subsections, rebuilt on every draw. It floats in
+     the empty margin left of the text and never moves the text. Where the margin is too
+     narrow it opens over the text when asked for, and on phones it is not offered. */
+  const phone = matchMedia("(max-width: 699px)");
   let tocPref = null, tocOver = false, spy = [];
   try { tocPref = localStorage.getItem("toc"); } catch {}
   function contents(out) {
@@ -109,29 +111,41 @@
       a.append(n, h.textContent.slice(num.length).trim());
       li.append(a); ol.append(li); spy.push([h, a]);
     });
-    $("b-toc").hidden = seen.size < 2;
-    showToc();
   }
-  function showToc() {
-    const panel = $("toc"), editing = $("editor") && !$("editor").hidden;
-    const open = !$("b-toc").hidden && !editing && (wide.matches ? tocPref !== "closed" : tocOver);
-    panel.style.setProperty("--bar", $("bar").offsetHeight + "px");
-    const changed = panel.hidden === open;
+  /* Width of the margin left of the text, and where the list goes in it. */
+  function tocPlace() {
+    const col = view.querySelector(".web") || view.querySelector(".page");
+    if (!col) return null;
+    const r = col.getBoundingClientRect(), web = col.classList.contains("web");
+    const edge = r.left + (web ? parseFloat(getComputedStyle(col).paddingLeft) - 40 : -28);
+    const width = Math.min(260, edge - 16);
+    return width >= 180 ? { left: edge - width, width } : null;
+  }
+  function layoutToc() {
+    const panel = $("toc"), b = $("b-toc"), editing = $("editor") && !$("editor").hidden;
+    const has = spy.length >= 2 && !phone.matches && !editing;
+    const place = has && tocPlace();
+    if (place) tocOver = false;
+    const open = has && (place ? tocPref !== "closed" : tocOver);
+    b.hidden = !has;
+    b.setAttribute("aria-pressed", open);
     panel.hidden = !open;
-    panel.classList.toggle("over", !wide.matches);
-    $("b-toc").setAttribute("aria-pressed", open);
+    panel.classList.toggle("over", !place);
+    panel.style.setProperty("--bar", $("bar").offsetHeight + "px");
+    panel.style.left = place ? place.left + "px" : "";
+    panel.style.width = place ? place.width + "px" : "";
     if (open) track();
-    return changed;
   }
   function toggleToc() {
-    if (wide.matches) {
+    if ($("toc").classList.contains("over")) tocOver = $("toc").hidden;
+    else {
       tocPref = $("toc").hidden ? "open" : "closed";
       try { localStorage.setItem("toc", tocPref); } catch {}
-    } else tocOver = $("toc").hidden;
-    if (showToc()) fit();
-    if (tocOver && !wide.matches) $("toc").querySelector("a")?.focus();
+    }
+    layoutToc();
+    if (tocOver) $("toc").querySelector("a")?.focus();
   }
-  function closeOver() { if (tocOver) { tocOver = false; showToc(); } }
+  function closeOver() { if (tocOver) { tocOver = false; layoutToc(); } }
   /* Mark the section being read: the last heading above the top fifth of the window. */
   let ticking = false;
   function track() {
@@ -158,6 +172,10 @@
     if (!notes.length) return;
     w.style.minHeight = "";
     w.classList.toggle("side", room && wantSide());
+    /* Keep the column centred when its right margin can hold notes at least 200px wide. */
+    const margin = (view.clientWidth - 780) / 2;
+    w.classList.toggle("centered", margin >= 228);
+    w.style.setProperty("--note-w", Math.min(264, margin - 28) + "px");
     notes.forEach(n => (n.style.top = ""));
     if (!w.classList.contains("side")) return;
     const top = w.getBoundingClientRect().top;
@@ -174,10 +192,19 @@
   function fit() {
     sideNotes();
     const p = view.querySelector(".pages"), pg = p && p.querySelector(".page");
-    if (!pg) return;
-    p.style.zoom = 1;
-    const z = Math.min((view.clientWidth - 24) / pg.offsetWidth, 1.25);
-    p.style.zoom = z;
+    if (pg) {
+      p.style.zoom = 1;
+      /* Leave the left margin free for the contents, whether or not it is open, so that
+         opening it never resizes the pages; unless that would shrink them below full size. */
+      let z = Math.min((view.clientWidth - 24) / pg.offsetWidth, 1.25);
+      const editing = $("editor") && !$("editor").hidden;
+      if (spy.length >= 2 && !phone.matches && !editing) {
+        const room = (view.clientWidth - 2 * 236) / pg.offsetWidth;
+        if (room >= 1) z = Math.min(z, room);
+      }
+      p.style.zoom = z;
+    }
+    layoutToc();
   }
 
   function press(on, off) { $(on).setAttribute("aria-pressed", "true"); $(off).setAttribute("aria-pressed", "false"); }
@@ -207,7 +234,7 @@
     };
     addEventListener("keydown", e => { if (e.key === "Escape" && tocOver) { closeOver(); $("b-toc").focus(); } });
     addEventListener("click", e => { if (tocOver && !e.target.closest("#toc, #b-toc")) closeOver(); });
-    wide.addEventListener("change", () => { tocOver = false; showToc(); fit(); });
+    phone.addEventListener("change", fit);
     addEventListener("scroll", track, { passive: true });
     addEventListener("resize", fit);
     addEventListener("hashchange", jump);
@@ -217,7 +244,7 @@
       const open = $("editor").hidden;
       $("editor").hidden = !open; $("b-edit").setAttribute("aria-pressed", open);
       if (open) show();
-      showToc(); fit();
+      fit();
     };
     $("t-md").onclick = () => { tab = "md"; press("t-md", "t-bib"); show(); };
     $("t-bib").onclick = () => { tab = "bib"; press("t-bib", "t-md"); show(); };
@@ -293,6 +320,7 @@
   function buildPager(list, slug) {
     const me = list.find(p => p.slug === slug), tagged = list.some(p => p.subject);
     if (!me) return;
+    listed = true;
     const same = tagged ? list.filter(p => subjectOf(p) === subjectOf(me)) : list;
     const i = same.indexOf(me), where = tagged ? " in " + subjectOf(me) : "";
     crumbs(tagged ? [["All papers", "./"], [subjectOf(me), subjectHref(subjectOf(me))]] : [["All papers", "./"]]);
@@ -314,9 +342,10 @@
     /* Only folders in this site can be opened, never arbitrary URLs. */
     if (!/^[\w-]+$/.test(slug)) throw new Error("That is not a valid paper name.");
     base = `papers/${slug}/`;
-    const [list, text, refs] = await Promise.all([papers.length > 1 ? catalog(papers) : [], get(base + "paper.md"), get(base + "refs.bib", true)]);
-    src = text; bib = refs;
-    if (papers.length > 1) buildPager(list, slug);
+    multi = papers.length > 1;
+    const others = multi ? catalog(papers) : null;   // only for the links between papers: not waited for
+    [src, bib] = await Promise.all([get(base + "paper.md"), get(base + "refs.bib", true)]);
     wire(); await setMode(mode); jump();
+    if (others) buildPager(await others, slug);
   } catch (e) { fail(e); }
 })();
